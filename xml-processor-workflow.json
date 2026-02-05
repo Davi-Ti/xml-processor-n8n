@@ -1,0 +1,583 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "command": "find /home/xml_data -mindepth 1 -maxdepth 1 \\( -iname \"*.zip\" -o -type d \\)"
+      },
+      "id": "54b55bbb-f89e-4c2b-9f13-299996dbe17e",
+      "name": "1. Localizar (ZIP ou Pasta)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -2288,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = $input.first().json.stdout;\nif (!output || !output.trim()) return [];\nconst files = output.trim().split('\\n');\nreturn files.map(p => ({ json: { caminho_seguro: p } }));"
+      },
+      "id": "fa52346a-d567-4b0f-afc0-fcd71f22a515",
+      "name": "2. Preparar Lista",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2176,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "08323675-0158-406e-b3f5-749360563124",
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0a4984ee-2f11-44b9-82d2-513300f3ec0b",
+      "name": "3. Tem Arquivos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2064,
+        160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c2bbf9e1-4b59-409e-b11c-a8ed3b539040",
+      "name": "PARAR: SEM ARQUIVOS",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -1920,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "feb9c7bf-16ba-4b65-9695-b38c90689e5b",
+      "name": "4. Loop (Processar)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1920,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const path = $json.caminho_seguro;\nconst filename = path.split('/').pop().replace('.zip', '');\nconst excelName = `Relatorio_${filename}.xlsx`;\nconst excelPath = `/home/xml_data/${excelName}`;\n\n// Detecta se é ZIP ou PASTA pela extensão\nconst isZip = path.toLowerCase().endsWith('.zip');\n\nreturn { json: { ...$json, nome_excel: excelName, caminho_excel: excelPath, is_zip: isZip } };"
+      },
+      "id": "a135fdd5-618a-4ec8-b442-56ce144ee7d6",
+      "name": "5. Definir Nomes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1792,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ \"ls \\\"\" + $json.caminho_excel + \"\\\"\" }}"
+      },
+      "id": "f4e1ed22-4af5-4a8f-9558-0586fbb0bc60",
+      "name": "6. Verificar Existência",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -1680,
+        64
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "exist-check",
+              "leftValue": "={{ $json.stdout }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aa9663dc-829d-407d-9b56-283a9a2db7e6",
+      "name": "7. Já Existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1568,
+        48
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "11959133-e338-406a-bde8-8bdfe2e692a3",
+      "name": "PULAR (Já Processado)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -1376,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "filePath": "={{ $('4. Loop (Processar)').first().json.caminho_seguro }}"
+      },
+      "id": "09799725-3192-4dd0-aa25-976899ee24ae",
+      "name": "8. Ler ZIP",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        -1408,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "outputPrefix": "arquivo_"
+      },
+      "id": "81ab341f-3317-4ae7-a961-c8344c0f26d5",
+      "name": "9. Extrair",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/* MODO: Leitura completa sem colunas de debug */\nconst results = [];\nconst items = $input.all(); \n\n/* =========================\n   FUNÇÕES AUXILIARES\n========================= */\n\n// Função para converter ponto em vírgula (Ex: 100.50 -> 100,50)\nfunction formatarMoeda(valor) {\n    if (!valor) return '';\n    return valor.replace('.', ',');\n}\n\n// Função para formatar data (Ex: 2023-10-27T10:00:00-03:00 -> 27/10/2023 10:00:00)\nfunction formatarData(dataStr) {\n    if (!dataStr) return '';\n    const match = dataStr.match(/(\\d{4})-(\\d{2})-(\\d{2})/);\n    if (match) {\n        const [_, yyyy, mm, dd] = match;\n        const timeMatch = dataStr.match(/T(\\d{2}:\\d{2}:\\d{2})/);\n        const hora = timeMatch ? ` ${timeMatch[1]}` : '';\n        return `${dd}/${mm}/${yyyy}${hora}`;\n    }\n    return dataStr;\n}\n\nfunction extrairTagSolta(xml, tag) {\n    const regex = new RegExp(`<${tag}(\\\\s|>)[\\\\s\\\\S]*?<\\\\/${tag}>`, 'i');\n    const m = xml.match(regex);\n    return m ? m[0].replace(/<[^>]+>/g, '').trim() : '';\n}\n\nfunction extrairDeBloco(xml, bloco, tag) {\n    const rb = new RegExp(`<${bloco}(\\\\s|>)[\\\\s\\\\S]*?<\\\\/${bloco}>`, 'i');\n    const b = xml.match(rb);\n    if (!b) return '';\n    const rt = new RegExp(`<${tag}(\\\\s|>)[\\\\s\\\\S]*?<\\\\/${tag}>`, 'i');\n    const t = b[0].match(rt);\n    return t ? t[0].replace(/<[^>]+>/g, '').trim() : '';\n}\n\nfunction extrairCarretas(xml) {\n    const r = /<placa>(.*?)<\\/placa>/gi;\n    const placas = [];\n    let m;\n    while ((m = r.exec(xml)) !== null) placas.push(m[1].trim());\n    return placas.join(' | ');\n}\n\nfunction identificarStatusDetalhado(xml, tipo) {\n    if (xml.includes('110111') || xml.includes('<tpEvento>110111</tpEvento>') || xml.includes('<cStat>135</cStat>') || xml.includes('<cStat>101</cStat>')) {\n        return 'CANCELADO';\n    }\n\n    if (tipo === 'NFSe') {\n        if (xml.includes('<NfseCancelamento') || xml.includes('<DataCancelamento') || extrairTagSolta(xml, 'DataCancelamento')) {\n            return 'CANCELADO';\n        }\n        const sit = extrairTagSolta(xml, 'SitNfse');\n        if (sit === '2') return 'CANCELADO';\n        if (xml.toLowerCase().includes('extemporanea') || xml.toLowerCase().includes('extemporânea')) {\n            if (xml.includes('Cancel')) return 'CANCELADA EXTEMPORÂNEA';\n            return 'AUTORIZADA EXTEMPORÂNEA';\n        }\n        if (extrairTagSolta(xml, 'nNFSe')) return 'AUTORIZADO';\n    }\n\n    if (xml.includes('<cStat>100</cStat>') || xml.includes('<cStat>100 </cStat>')) return 'AUTORIZADO';\n    if (xml.includes('<cStat>110</cStat>') || xml.includes('<cStat>301</cStat>') || xml.includes('<cStat>302</cStat>')) return 'DENEGADO';\n    if (!xml.includes('<prot')) return 'GERADO (SEM PROTOCOLO)';\n\n    return 'OUTROS / DESCONHECIDO';\n}\n\n/* =========================\n   LOOP PRINCIPAL\n========================= */\n\nfor (const item of items) {\n    if (!item.binary) continue;\n\n    for (const key in item.binary) {\n        const file = item.binary[key];\n        \n        if (file.fileName.startsWith('._') || file.fileName.includes('MACOSX')) continue;\n        if (!file.fileName.toLowerCase().endsWith('.xml')) continue; \n\n        try {\n            const xml = Buffer.from(file.data, 'base64').toString('utf8');\n            let doc = null;\n            \n            const motivoGeral = extrairTagSolta(xml, 'xMotivo');\n            const protocoloGeral = extrairTagSolta(xml, 'nProt');\n\n            if (xml.includes('<CTe')) {\n                const tpCTe = extrairTagSolta(xml, 'tpCTe');\n                const tipo_cte = tpCTe === '1' ? 'COMPLEMENTAR' : tpCTe === '2' ? 'SUBSTITUTO' : 'NORMAL';\n                \n                let tomador_tipo = ''; let tomador_nome = ''; let tomador_cnpj = '';\n                const codigoToma = extrairDeBloco(xml, 'toma3', 'toma');\n                if (codigoToma === '0') { tomador_tipo = 'REMETENTE'; tomador_nome = extrairDeBloco(xml, 'rem', 'xNome'); tomador_cnpj = extrairDeBloco(xml, 'rem', 'CNPJ'); }\n                else if (codigoToma === '1') { tomador_tipo = 'DESTINATÁRIO'; tomador_nome = extrairDeBloco(xml, 'dest', 'xNome'); tomador_cnpj = extrairDeBloco(xml, 'dest', 'CNPJ'); }\n                else if (codigoToma === '2') { tomador_tipo = 'RECEBEDOR'; tomador_nome = extrairDeBloco(xml, 'receb', 'xNome'); tomador_cnpj = extrairDeBloco(xml, 'receb', 'CNPJ'); }\n                else if (codigoToma === '3') { tomador_tipo = 'EXPEDIDOR'; tomador_nome = extrairDeBloco(xml, 'exped', 'xNome'); tomador_cnpj = extrairDeBloco(xml, 'exped', 'CNPJ'); }\n\n                doc = {\n                    tipo: 'CTe', \n                    status_documento: identificarStatusDetalhado(xml, 'CTe'),\n                    motivo_status: motivoGeral,\n                    protocolo: protocoloGeral,\n                    tipo_cte, arquivo: file.fileName,\n                    chave: extrairTagSolta(xml, 'chCTe') || (xml.match(/Id=\"CTe(.*?)\"/i) || [])[1] || '',\n                    numero: extrairTagSolta(xml, 'nCT'), serie: extrairDeBloco(xml, 'ide', 'serie'),\n                    data_emissao: formatarData(extrairTagSolta(xml, 'dhEmi')), \n                    valor_total: formatarMoeda(extrairTagSolta(xml, 'vTPrest')), \n                    natureza: extrairTagSolta(xml, 'natOp'),\n                    emitente_nome: extrairDeBloco(xml, 'emit', 'xNome'), emitente_cnpj: extrairDeBloco(xml, 'emit', 'CNPJ'),\n                    remetente_nome: extrairDeBloco(xml, 'rem', 'xNome'), remetente_cnpj: extrairDeBloco(xml, 'rem', 'CNPJ'),\n                    destinatario_nome: extrairDeBloco(xml, 'dest', 'xNome'), destinatario_cnpj: extrairDeBloco(xml, 'dest', 'CNPJ'),\n                    tomador_tipo, tomador_nome, tomador_cnpj, peso: extrairTagSolta(xml, 'qCarga'),\n                    uf_inicio: extrairTagSolta(xml, 'UFIni'), uf_fim: extrairTagSolta(xml, 'UFFim'),\n                    cidade_inicio: extrairTagSolta(xml, 'xMunIni'), cidade_fim: extrairTagSolta(xml, 'xMunFim'),\n                    chave_cte_original: tipo_cte !== 'NORMAL' ? extrairTagSolta(xml, 'chCTeRef') : '',\n                    numero_cte_original: tipo_cte !== 'NORMAL' ? extrairTagSolta(xml, 'nCTRef') : ''\n                };\n            } else if (xml.includes('<MDFe')) {\n                doc = {\n                    tipo: 'MDFe', \n                    status_documento: identificarStatusDetalhado(xml, 'MDFe'),\n                    motivo_status: motivoGeral,\n                    protocolo: protocoloGeral,\n                    arquivo: file.fileName, chave: (xml.match(/Id=\"MDFe(.*?)\"/i) || [])[1] || '',\n                    numero: extrairTagSolta(xml, 'nMDF'), serie: extrairDeBloco(xml, 'ide', 'serie'),\n                    data_emissao: formatarData(extrairTagSolta(xml, 'dhEmi')), \n                    valor_total: formatarMoeda(extrairTagSolta(xml, 'vContrato')),\n                    emitente_nome: extrairDeBloco(xml, 'emit', 'xNome'), emitente_cnpj: extrairDeBloco(xml, 'emit', 'CNPJ'),\n                    placa_cavalo: extrairDeBloco(xml, 'veicTracao', 'placa'), placas_carreta: extrairCarretas(xml),\n                    motorista: extrairDeBloco(xml, 'condutor', 'xNome')\n                };\n            } else if (xml.includes('<NFe')) {\n                doc = {\n                    tipo: 'NFe', \n                    status_documento: identificarStatusDetalhado(xml, 'NFe'),\n                    motivo_status: motivoGeral,\n                    protocolo: protocoloGeral,\n                    arquivo: file.fileName, chave: extrairTagSolta(xml, 'chNFe'), numero: extrairTagSolta(xml, 'nNF'), serie: extrairDeBloco(xml, 'ide', 'serie'),\n                    data_emissao: formatarData(extrairTagSolta(xml, 'dhEmi')), \n                    valor_total: formatarMoeda(extrairTagSolta(xml, 'vNF')),\n                    emitente_nome: extrairDeBloco(xml, 'emit', 'xNome'), emitente_cnpj: extrairDeBloco(xml, 'emit', 'CNPJ'),\n                    destinatario_nome: extrairDeBloco(xml, 'dest', 'xNome'), destinatario_cnpj: extrairDeBloco(xml, 'dest', 'CNPJ'),\n                    transportador_nome: extrairDeBloco(xml, 'transporta', 'xNome'), transportador_cnpj: extrairDeBloco(xml, 'transporta', 'CNPJ')\n                };\n            } else if (xml.includes('<NFSe')) {\n                doc = {\n                    tipo: 'NFSe', \n                    status_documento: identificarStatusDetalhado(xml, 'NFSe'),\n                    motivo_status: extrairTagSolta(xml, 'MotivoCancelamento') || 'ISSQN',\n                    protocolo: extrairTagSolta(xml, 'CodVerificacao') || extrairTagSolta(xml, 'CodigoVerificacao'),\n                    arquivo: file.fileName, chave: (xml.match(/Id=\"NFS(.*?)\"/i) || [])[1] || '',\n                    numero: extrairTagSolta(xml, 'nNFSe'), serie: extrairTagSolta(xml, 'serie') || extrairTagSolta(xml, 'nDFSe'),\n                    data_emissao: formatarData(extrairTagSolta(xml, 'dhProc') || extrairTagSolta(xml, 'DataEmissao')), \n                    valor_total: formatarMoeda(extrairTagSolta(xml, 'vServ') || extrairTagSolta(xml, 'vLiq')),\n                    emitente_nome: extrairDeBloco(xml, 'emit', 'xNome') || extrairDeBloco(xml, 'prest', 'xNome'),\n                    emitente_cnpj: extrairDeBloco(xml, 'emit', 'CNPJ') || extrairDeBloco(xml, 'prest', 'CNPJ'),\n                    tomador_nome: extrairDeBloco(xml, 'toma', 'xNome'),\n                    tomador_cnpj: extrairDeBloco(xml, 'toma', 'CNPJ'), descricao_servico: extrairTagSolta(xml, 'xDescServ')\n                };\n            } \n            else {\n                 doc = {\n                    tipo: 'OUTROS/EVENTO',\n                    status_documento: identificarStatusDetalhado(xml, 'OUTROS'),\n                    motivo_status: motivoGeral,\n                    arquivo: file.fileName,\n                    chave: (xml.match(/Id=\"(.*?)\"/i) || [])[1] || extrairTagSolta(xml, 'chNFe') || extrairTagSolta(xml, 'chCTe') || ''\n                 };\n            }\n\n            if (doc) {\n                 results.push({ json: doc });\n            }\n        } catch (e) {\n            results.push({ json: { arquivo: file.fileName, tipo: 'ERRO_LEITURA', status_documento: 'ARQUIVO CORROMPIDO' } });\n        }\n    }\n}\nreturn results;"
+      },
+      "id": "8fa3b11c-eb30-489d-bc5b-ed75d288db25",
+      "name": "10. Processar XML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1088,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "id": "1d8e4f6d-aab5-47f8-a2cb-1f38967e3b92",
+      "name": "16. Criar Excel",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        -976,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "triggerOn": "folder",
+        "path": "/home/xml_data/",
+        "events": [
+          "add"
+        ],
+        "options": {
+          "ignored": "=\\.(xlsx|tmp)$"
+        }
+      },
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2512,
+        160
+      ],
+      "id": "aed92257-d0ff-4967-9574-709179451db8",
+      "name": "Local File Trigger"
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -2400,
+        160
+      ],
+      "id": "9aa7c236-760c-406b-83d5-82903ad17c58",
+      "name": "Wait",
+      "webhookId": "57f42246-4ad0-4490-a48a-ab6c440f19c3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00a7018a-9861-42ab-ba05-72c2197607a7",
+              "leftValue": "={{ $('5. Definir Nomes').item.json.caminho_seguro }}",
+              "rightValue": ".zip",
+              "operator": {
+                "type": "string",
+                "operation": "endsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b3bd4927-4e08-4bad-be54-c8df6341bbd7",
+      "name": "11. É Zip ou Pasta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1680,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ \"dir=\\\"\" + $json.caminho_seguro + \"\\\"; while true; do count1=$(find \\\"$dir\\\" -type f | wc -l); sleep 3; count2=$(find \\\"$dir\\\" -type f | wc -l); if [ \\\"$count1\\\" -eq \\\"$count2\\\" ]; then break; fi; done; echo \\\"Estavel com $count2 arquivos\\\"\" }}"
+      },
+      "id": "c1f70fb8-d2c3-403a-aeba-6f55573d167d",
+      "name": "12. Aguardar Estabilização (Bash)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -1568,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "command": "={{ \"find \\\"\" + $('4. Loop (Processar)').first().json.caminho_seguro + \"\\\" -maxdepth 1 -name \\\"*.xml\\\"\" }}"
+      },
+      "id": "a9c14f1f-542a-42b2-9228-ed365a533bcc",
+      "name": "18. Listar Arquivos",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        -1440,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = $input.first().json.stdout;\nif (!output || !output.trim()) return [];\nconst files = output.trim().split('\\n');\n\n// Cria um item para cada arquivo, para o próximo nó ler um por um\nreturn files.map(path => ({\n  json: {\n    caminho_arquivo: path,\n    nome_arquivo: path.split('/').pop()\n  }\n}));"
+      },
+      "id": "c3378f5c-03f7-414c-b1ae-479958a56e51",
+      "name": "19. Preparar Leitura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1312,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "filePath": "={{ $json.caminho_arquivo }}"
+      },
+      "id": "abb14cd1-8e67-4b49-8107-89b5193e3109",
+      "name": "20. Ler Conteudo (Um por Um)",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        -1184,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "fileName": "={{ $('5. Definir Nomes').first().json.caminho_excel }}",
+        "options": {}
+      },
+      "id": "9f2d9bea-c4a8-401c-98d4-1d257c45dd89",
+      "name": "17. Salvar",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        240
+      ],
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "1. Localizar (ZIP ou Pasta)": {
+      "main": [
+        [
+          {
+            "node": "2. Preparar Lista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Preparar Lista": {
+      "main": [
+        [
+          {
+            "node": "3. Tem Arquivos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Tem Arquivos?": {
+      "main": [
+        [
+          {
+            "node": "4. Loop (Processar)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "PARAR: SEM ARQUIVOS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Loop (Processar)": {
+      "main": [
+        [],
+        [
+          {
+            "node": "5. Definir Nomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Definir Nomes": {
+      "main": [
+        [
+          {
+            "node": "6. Verificar Existência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Verificar Existência": {
+      "main": [
+        [
+          {
+            "node": "7. Já Existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Já Existe?": {
+      "main": [
+        [
+          {
+            "node": "PULAR (Já Processado)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "11. É Zip ou Pasta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PULAR (Já Processado)": {
+      "main": [
+        [
+          {
+            "node": "4. Loop (Processar)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Ler ZIP": {
+      "main": [
+        [
+          {
+            "node": "9. Extrair",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Extrair": {
+      "main": [
+        [
+          {
+            "node": "10. Processar XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10. Processar XML": {
+      "main": [
+        [
+          {
+            "node": "16. Criar Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16. Criar Excel": {
+      "main": [
+        [
+          {
+            "node": "17. Salvar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local File Trigger": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "1. Localizar (ZIP ou Pasta)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. É Zip ou Pasta?": {
+      "main": [
+        [
+          {
+            "node": "8. Ler ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12. Aguardar Estabilização (Bash)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12. Aguardar Estabilização (Bash)": {
+      "main": [
+        [
+          {
+            "node": "18. Listar Arquivos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "18. Listar Arquivos": {
+      "main": [
+        [
+          {
+            "node": "19. Preparar Leitura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "19. Preparar Leitura": {
+      "main": [
+        [
+          {
+            "node": "20. Ler Conteudo (Um por Um)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "20. Ler Conteudo (Um por Um)": {
+      "main": [
+        [
+          {
+            "node": "10. Processar XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "a48f625d5dfcc269cb75c1fcb7c7e97920a4ca50f796d4edf3514cb06c1153a7"
+  }
+}
